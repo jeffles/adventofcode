@@ -1,0 +1,7 @@
+# Personal puzzle inputs. Do not publish.
+input
+input.txt
+input*.txt
+*-input.txt
+dec*.txt
+*input*
