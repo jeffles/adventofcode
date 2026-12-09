@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Repairing the loop</title>
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #1c1917;
+    --muted: #57534e;
+    --paper: #f6f3ee;
+    --line: #d6d3d1;
+    --board: #241f1c;
+    --known: #1d4e89;
+    --known-ink: #e0f2fe;
+    --trial: #c2410c;
+    --trial-ink: #fff7ed;
+    --bad: #dc2626;
+    --bad-deep: #7f1d1d;
+    --open: #3f3834;
+    --wall: #100e0c;
+    --wall-ink: #57534e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 16px/1.45 "Segoe UI", system-ui, sans-serif;
+  }
+  main {
+    width: min(760px, calc(100% - 32px));
+    margin: 28px auto 48px;
+  }
+  h1 { font-size: 28px; font-weight: 600; margin: 0 0 8px; }
+  .lead { margin: 0 0 20px; color: var(--muted); max-width: 62ch; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; margin-bottom: 14px; }
+  .group { display: flex; flex-wrap: wrap; gap: 6px; }
+  button {
+    font: inherit;
+    color: var(--ink);
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 6px 10px;
+    cursor: pointer;
+  }
+  button[aria-pressed="true"] { background: var(--ink); color: white; border-color: var(--ink); }
+  button:focus-visible { outline: 2px solid var(--known); outline-offset: 2px; }
+  #count { margin: 0 0 8px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #scrub { width: min(100%, 640px); margin: 0 0 14px; }
+  #stage { display: flex; justify-content: center; }
+  #board {
+    display: grid;
+    gap: 4px;
+    padding: 12px;
+    background: var(--board);
+    border-radius: 12px;
+  }
+  .cell {
+    width: 46px;
+    height: 46px;
+    position: relative;
+    display: grid;
+    place-items: center;
+    border-radius: 4px;
+    color: var(--known-ink);
+  }
+  .cell.known { background: var(--known); }
+  .cell.trial { background: var(--trial); color: var(--trial-ink); }
+  .cell.open { background: var(--open); }
+  .cell.open.region { box-shadow: inset 0 0 0 1px #9a3412; }
+  .cell.wall { background: var(--wall); color: var(--wall-ink); }
+  .cell.bad {
+    background: var(--bad);
+    color: white;
+    animation: contradict 0.35s steps(2, end) infinite;
+  }
+  .cell.focus { outline: 2px solid #fde68a; outline-offset: 1px; z-index: 1; }
+  .stub { position: absolute; background: currentColor; border-radius: 1px; }
+  .stub.U { width: 4px; height: 46%; top: 0; left: calc(50% - 2px); }
+  .stub.D { width: 4px; height: 46%; bottom: 0; left: calc(50% - 2px); }
+  .stub.L { height: 4px; width: 46%; left: 0; top: calc(50% - 2px); }
+  .stub.R { height: 4px; width: 46%; right: 0; top: calc(50% - 2px); }
+  .glyph { position: relative; z-index: 1; font: 600 12px/1 ui-monospace, "SF Mono", Menlo, monospace; }
+  #note { min-height: 3.2em; margin: 16px 0 10px; max-width: 68ch; }
+  #time { margin: 0 0 16px; font-variant-numeric: tabular-nums; font-weight: 600; min-height: 1.4em; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px 18px; list-style: none; padding: 0; margin: 0; color: var(--muted); }
+  .legend li { display: flex; align-items: center; gap: 8px; }
+  .swatch { width: 16px; height: 16px; border-radius: 3px; display: inline-block; }
+  .swatch.known { background: var(--known); }
+  .swatch.trial { background: var(--trial); }
+  .swatch.bad { background: var(--bad); }
+  .swatch.wall { background: var(--wall); box-shadow: inset 0 0 0 1px #44403c; }
+  @keyframes contradict {
+    50% { background: var(--bad-deep); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cell.bad { animation: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Repairing the loop</h1>
+  <p class="lead">Blue traces are already fixed. Amber traces are the repair being tried. A red flash marks a loop that closes before the rest of the board is connected, so that attempt is thrown out.</p>
+  <div class="toolbar">
+    <div class="group" role="group" aria-label="Example">
+      <button type="button" id="ex-first" aria-pressed="true">First example</button>
+      <button type="button" id="ex-larger" aria-pressed="false">Larger example</button>
+    </div>
+    <div class="group" role="group" aria-label="Playback">
+      <button type="button" id="play">Pause</button>
+      <button type="button" id="back">Back</button>
+      <button type="button" id="step">Step</button>
+      <button type="button" id="contra">Next contradiction</button>
+      <button type="button" id="end">End</button>
+    </div>
+    <div class="group" role="group" aria-label="Speed">
+      <button type="button" data-speed="620">Slow</button>
+      <button type="button" data-speed="280" aria-pressed="true">Normal</button>
+      <button type="button" data-speed="90">Fast</button>
+    </div>
+  </div>
+  <p id="count"></p>
+  <input id="scrub" type="range" min="0" value="0" aria-label="Frame">
+  <div id="stage"><div id="board" role="img" aria-label="Mainboard repair"></div></div>
+  <p id="note" aria-live="polite"></p>
+  <p id="time"></p>
+  <ul class="legend">
+    <li><i class="swatch known"></i> Known trace</li>
+    <li><i class="swatch trial"></i> Being tried</li>
+    <li><i class="swatch bad"></i> Contradiction</li>
+    <li><i class="swatch wall"></i> Obstruction</li>
+  </ul>
+</main>
+<script>
+const DIRS = { U: [-1, 0], D: [1, 0], L: [0, -1], R: [0, 1] };
+const OPP = { U: "D", D: "U", L: "R", R: "L" };
+const SHAPE_ORDER = ["|", "-", "F", "7", "L", "J"];
+const SHAPE_DIRS = {
+  "|": ["U", "D"],
+  "-": ["L", "R"],
+  F: ["D", "R"],
+  "7": ["D", "L"],
+  L: ["U", "R"],
+  J: ["U", "L"],
+};
+const COSTS = { "|": 2, "-": 3, F: 5, "7": 7, L: 11, J: 13 };
+
+const EXAMPLES = [
+  {
+    id: "first",
+    name: "First example",
+    time: 662985,
+    board: ["...#..", "......", "F...F.", "L..7..", "......", "...#.."],
+    deduced: ["F-7#F7", "L.....", "F..JF.", "L..7..", "F.....", "L-J#LJ"],
+    repaired: ["F-7#F7", "L7|FJ|", "FJLJFJ", "L7F7L7", "FJ|L7|", "L-J#LJ"],
+  },
+  {
+    id: "larger",
+    name: "Larger example",
+    time: 2663193,
+    board: [
+      "..........",
+      ".|.F..|...",
+      "..|....-..",
+      "...L.F-..J",
+      "L...#...-.",
+      ".....-...|",
+      "..7#L..|..",
+      "|.........",
+      "..||..-.-.",
+      "..........",
+    ],
+    deduced: [
+      "F7F-.....7",
+      "|||F..|L..",
+      "..||FJL-..",
+      "...LJF-..J",
+      "L..7#L..-7",
+      "F..JF-.F7|",
+      "|F7#L..|||",
+      "|||F...JLJ",
+      "||||..---7",
+      "LJLJL----J",
+    ],
+    repaired: [
+      "F7F-7F7F-7",
+      "|||FJ||L7|",
+      "||||FJL-J|",
+      "|LJLJF---J",
+      "L--7#L---7",
+      "F--JF-7F7|",
+      "|F7#L7||||",
+      "|||F7|LJLJ",
+      "|||||L---7",
+      "LJLJL----J",
+    ],
+  },
+];
+
+function canon(list) {
+  const have = new Set(list);
+  return SHAPE_ORDER.filter((shape) => have.has(shape));
+}
+
+function key(row, col) {
+  return row + "," + col;
+}
+
+function splitKey(value) {
+  const [row, col] = value.split(",").map(Number);
+  return [row, col];
+}
+
+function openAt(board, row, col, dir) {
+  const [drow, dcol] = DIRS[dir];
+  const nrow = row + drow;
+  const ncol = col + dcol;
+  return nrow >= 0 && ncol >= 0 && nrow < board.length && ncol < board[0].length && board[nrow][ncol] !== "#";
+}
+
+function deduce(board) {
+  const possible = board.map((row, r) => row.map((tile, c) => {
+    if (tile === "#") return null;
+    const choices = tile === "." ? SHAPE_ORDER : [tile];
+    return canon(choices.filter((shape) => SHAPE_DIRS[shape].every((dir) => openAt(board, r, c, dir))));
+  }));
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (let row = 0; row < board.length; row++) {
+      for (let col = 0; col < board[0].length; col++) {
+        const shapes = possible[row][col];
+        if (!shapes || !shapes.length) continue;
+        for (const dir of Object.keys(DIRS)) {
+          if (!openAt(board, row, col, dir)) continue;
+          const [drow, dcol] = DIRS[dir];
+          const neighbor = possible[row + drow][col + dcol];
+          const back = OPP[dir];
+          let kept = null;
+          if (shapes.every((shape) => SHAPE_DIRS[shape].includes(dir))) {
+            kept = neighbor.filter((shape) => SHAPE_DIRS[shape].includes(back));
+          } else if (!shapes.some((shape) => SHAPE_DIRS[shape].includes(dir))) {
+            kept = neighbor.filter((shape) => !SHAPE_DIRS[shape].includes(back));
+          }
+          if (!kept) continue;
+          const next = canon(kept);
+          if (next.join("") !== neighbor.join("")) {
+            possible[row + drow][col + dcol] = next;
+            changed = true;
+          }
+        }
+      }
+    }
+  }
+  return possible;
+}
+
+function fixedPaths(possible) {
+  const neighbors = {};
+  for (let row = 0; row < possible.length; row++) {
+    for (let col = 0; col < possible[0].length; col++) {
+      const shapes = possible[row][col];
+      if (!shapes || shapes.length !== 1) continue;
+      const id = key(row, col);
+      neighbors[id] = [];
+      for (const dir of SHAPE_DIRS[shapes[0]]) {
+        const [drow, dcol] = DIRS[dir];
+        const other = key(row + drow, col + dcol);
+        const [orow, ocol] = splitKey(other);
+        const oshapes = possible[orow] && possible[orow][ocol];
+        if (oshapes && oshapes.length === 1) neighbors[id].push(other);
+      }
+    }
+  }
+  const paths = {};
+  const pathCells = {};
+  const seen = new Set();
+  let pathCount = 0;
+  for (const start of Object.keys(neighbors)) {
+    if (seen.has(start)) continue;
+    const stack = [start];
+    seen.add(start);
+    const cells = [];
+    while (stack.length) {
+      const cell = stack.pop();
+      cells.push(cell);
+      for (const other of neighbors[cell]) {
+        if (!seen.has(other)) {
+          seen.add(other);
+          stack.push(other);
+        }
+      }
+    }
+    if (cells.every((cell) => neighbors[cell].length === 2)) continue;
+    pathCells[pathCount] = cells;
+    for (const cell of cells) paths[cell] = pathCount;
+    pathCount += 1;
+  }
+  return { paths, pathCells, pathCount };
+}
+
+function ambiguousRegions(possible) {
+  const seen = new Set();
+  const regions = [];
+  for (let row = 0; row < possible.length; row++) {
+    for (let col = 0; col < possible[0].length; col++) {
+      const shapes = possible[row][col];
+      const id = key(row, col);
+      if (!shapes || shapes.length < 2 || seen.has(id)) continue;
+      const stack = [id];
+      seen.add(id);
+      const cells = [];
+      while (stack.length) {
+        const cell = stack.pop();
+        cells.push(cell);
+        const [r, c] = splitKey(cell);
+        for (const [drow, dcol] of Object.values(DIRS)) {
+          const other = key(r + drow, c + dcol);
+          const [orow, ocol] = splitKey(other);
+          const oshapes = possible[orow] && possible[orow][ocol];
+          if (oshapes && oshapes.length > 1 && !seen.has(other)) {
+            seen.add(other);
+            stack.push(other);
+          }
+        }
+      }
+      regions.push(cells);
+    }
+  }
+  return regions;
+}
+
+function clone(local) {
+  const copy = {};
+  for (const id of Object.keys(local)) copy[id] = local[id].slice();
+  return copy;
+}
+
+function singletons(local) {
+  const found = {};
+  for (const id of Object.keys(local)) {
+    if (local[id].length === 1) found[id] = local[id][0];
+  }
+  return found;
+}
+
+function propagate(local) {
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const id of Object.keys(local)) {
+      if (local[id].length !== 1) continue;
+      const shape = local[id][0];
+      const [row, col] = splitKey(id);
+      for (const dir of Object.keys(DIRS)) {
+        const [drow, dcol] = DIRS[dir];
+        const other = key(row + drow, col + dcol);
+        if (!local[other]) continue;
+        const want = SHAPE_DIRS[shape].includes(dir);
+        const back = OPP[dir];
+        const kept = canon(local[other].filter((item) => SHAPE_DIRS[item].includes(back) === want));
+        if (kept.join("") !== local[other].join("")) {
+          if (!kept.length) return { ok: false, cell: other, by: id };
+          local[other] = kept;
+          changed = true;
+        }
+      }
+    }
+  }
+  return { ok: true };
+}
+
+function chooseCell(local) {
+  let choice = null;
+  let fewest = 99;
+  for (const id of Object.keys(local).sort()) {
+    const count = local[id].length;
+    if (count > 1 && count < fewest) {
+      fewest = count;
+      choice = id;
+    }
+  }
+  return choice;
+}
+
+function premature(edges, pathCount, pathCells) {
+  const parent = new Map();
+  const size = new Map();
+  function find(node) {
+    if (!parent.has(node)) {
+      parent.set(node, node);
+      size.set(node, 1);
+    }
+    let current = node;
+    while (parent.get(current) !== current) {
+      parent.set(current, parent.get(parent.get(current)));
+      current = parent.get(current);
+    }
+    return current;
+  }
+  let closed = false;
+  const accepted = [];
+  for (const edge of edges) {
+    const left = find(edge.a);
+    const right = find(edge.b);
+    if (left === right) {
+      if (closed || size.get(left) !== pathCount) return cycleCells(accepted, edge, pathCells);
+      closed = true;
+    } else {
+      const a = size.get(left) < size.get(right) ? right : left;
+      const b = a === left ? right : left;
+      parent.set(b, a);
+      size.set(a, size.get(a) + size.get(b));
+      accepted.push(edge);
+    }
+  }
+  return null;
+}
+
+function cycleCells(accepted, closing, pathCells) {
+  const cells = closing.cells.slice();
+  const paths = new Set([closing.a, closing.b]);
+  if (closing.a !== closing.b) {
+    const adjacent = new Map();
+    for (const edge of accepted) {
+      for (const [from, to] of [[edge.a, edge.b], [edge.b, edge.a]]) {
+        if (!adjacent.has(from)) adjacent.set(from, []);
+        adjacent.get(from).push({ to, edge });
+      }
+    }
+    const previous = new Map([[closing.a, null]]);
+    const queue = [closing.a];
+    while (queue.length) {
+      const node = queue.shift();
+      if (node === closing.b) break;
+      for (const step of adjacent.get(node) || []) {
+        if (previous.has(step.to)) continue;
+        previous.set(step.to, { from: node, edge: step.edge });
+        queue.push(step.to);
+      }
+    }
+    let current = closing.b;
+    while (current !== closing.a) {
+      const step = previous.get(current);
+      if (!step) break;
+      cells.push(...step.edge.cells);
+      paths.add(step.from);
+      current = step.from;
+    }
+  }
+  for (const id of paths) cells.push(...pathCells[id]);
+  return cells;
+}
+
+function evaluate(local, ports, cellset, pathCount, pathCells) {
+  const assignment = singletons(local);
+  const inside = {};
+  for (const id of Object.keys(assignment)) {
+    const links = [];
+    for (const dir of SHAPE_DIRS[assignment[id]]) {
+      const [row, col] = splitKey(id);
+      const [drow, dcol] = DIRS[dir];
+      const other = key(row + drow, col + dcol);
+      if (cellset.has(other)) links.push(other);
+      else if (!((id + "," + dir) in ports)) {
+        return { bad: true, cells: [id], why: "This shape steps off the damaged region." };
+      }
+    }
+    inside[id] = links;
+  }
+  const used = new Set();
+  const covered = new Set();
+  const edges = [];
+  for (const portKey of Object.keys(ports).sort()) {
+    if (used.has(portKey)) continue;
+    const parts = portKey.split(",");
+    const start = parts[0] + "," + parts[1];
+    let previous = null;
+    let current = start;
+    used.add(portKey);
+    const chain = [current];
+    while (chain.length <= cellset.size) {
+      const next = inside[current].filter((item) => item !== previous);
+      if (next.length !== 1) break;
+      previous = current;
+      current = next[0];
+      chain.push(current);
+    }
+    if (chain.length > cellset.size) {
+      return { bad: true, cells: chain, why: "A loop inside this region never reaches a fixed trace." };
+    }
+    const exits = SHAPE_DIRS[assignment[current]].filter((dir) => (current + "," + dir) in ports);
+    if (exits.length !== 1) {
+      return { bad: true, cells: [current], why: "This path does not come back out to one fixed trace." };
+    }
+    used.add(current + "," + exits[0]);
+    edges.push({ a: ports[portKey], b: ports[current + "," + exits[0]], cells: chain });
+    for (const cell of chain) covered.add(cell);
+  }
+  if (covered.size !== cellset.size || used.size !== Object.keys(ports).length) {
+    return {
+      bad: true,
+      cells: [...cellset].filter((cell) => !covered.has(cell)),
+      why: "Some damaged cells are left off the traces.",
+    };
+  }
+  const cycle = premature(edges, pathCount, pathCells);
+  if (cycle) {
+    return { bad: true, cells: cycle, why: "These traces close a loop before the rest of the board is connected." };
+  }
+  return { bad: false, assignment, edges };
+}
+
+function where(cells) {
+  if (!cells.length) return "";
+  const [row, col] = splitKey(cells[0]);
+  return " Row " + (row + 1) + ", column " + (col + 1) + ".";
+}
+
+function build(example) {
+  const board = example.board.map((line) => [...line]);
+  const possible = deduce(board);
+  const { paths, pathCells, pathCount } = fixedPaths(possible);
+  const regions = ambiguousRegions(possible);
+  const known = {};
+  for (let row = 0; row < board.length; row++) {
+    for (let col = 0; col < board[0].length; col++) {
+      const shapes = possible[row][col];
+      if (shapes && shapes.length === 1) known[key(row, col)] = shapes[0];
+    }
+  }
+  const frames = [];
+  let regionCells = new Set();
+  let trial = {};
+  let bad = new Set();
+  let focus = null;
+
+  function snapshot(note, pace) {
+    const cells = board.map((row, r) => row.map((tile, c) => {
+      const id = key(r, c);
+      if (tile === "#") return { ch: "#", kind: "wall" };
+      if (bad.has(id)) return { ch: trial[id] || known[id] || "", kind: "bad", focus: focus === id };
+      if (trial[id]) return { ch: trial[id], kind: "trial", focus: focus === id };
+      if (known[id]) return { ch: known[id], kind: "known" };
+      return { ch: "", kind: "open", region: regionCells.has(id) };
+    }));
+    frames.push({ cells, note, pace, status: pace === "bad" ? "Contradiction" : pace === "settle" ? "Kept" : "Trying" });
+  }
+
+  snapshot(example.name + ". Blue traces are already fixed. Open cells still have more than one possible shape.", "settle");
+
+  const keptEdges = [];
+  regions.forEach((region, index) => {
+    regionCells = new Set(region);
+    const cellset = regionCells;
+    const ports = {};
+    const required = {};
+    const blocked = {};
+    for (const id of region) {
+      required[id] = [];
+      blocked[id] = [];
+      const [row, col] = splitKey(id);
+      for (const dir of Object.keys(DIRS)) {
+        const [drow, dcol] = DIRS[dir];
+        const other = key(row + drow, col + dcol);
+        if (cellset.has(other)) continue;
+        if (paths[other] === undefined) {
+          blocked[id].push(dir);
+          continue;
+        }
+        const [orow, ocol] = splitKey(other);
+        const shape = possible[orow][ocol][0];
+        if (SHAPE_DIRS[shape].includes(OPP[dir])) {
+          required[id].push(dir);
+          ports[id + "," + dir] = paths[other];
+        } else {
+          blocked[id].push(dir);
+        }
+      }
+    }
+    const local = {};
+    for (const id of region) {
+      local[id] = canon(possible[splitKey(id)[0]][splitKey(id)[1]].filter((shape) => {
+        const dirs = new Set(SHAPE_DIRS[shape]);
+        return required[id].every((dir) => dirs.has(dir)) && blocked[id].every((dir) => !dirs.has(dir));
+      }));
+    }
+    const keeps = [];
+    trial = {};
+    bad = new Set();
+    focus = null;
+    snapshot(
+      "Damaged region " + (index + 1) + " of " + regions.length + ", " + region.length + " cells. Shapes have to meet the blue traces around them.",
+      "settle",
+    );
+    const initial = propagate(local);
+    if (!initial.ok) {
+      trial = singletons(local);
+      bad = new Set([initial.cell]);
+      snapshot("No shape can satisfy the fixed neighbor." + where([initial.cell]), "bad");
+      return;
+    }
+    trial = singletons(local);
+    if (Object.keys(trial).length) {
+      snapshot("The surrounding traces already force " + Object.keys(trial).length + " cells in this region.", "normal");
+    }
+
+    function search(state) {
+      const choice = chooseCell(state);
+      if (!choice) {
+        const verdict = evaluate(state, ports, cellset, pathCount, pathCells);
+        trial = singletons(state);
+        focus = null;
+        if (verdict.bad) {
+          bad = new Set(verdict.cells);
+          snapshot(verdict.why, "bad");
+          bad = new Set();
+        } else {
+          keeps.push(verdict);
+          snapshot("This filling does not close early. It stays a candidate while the other shapes are tried.", "good");
+        }
+        return;
+      }
+      for (const shape of state[choice]) {
+        const next = clone(state);
+        next[choice] = [shape];
+        trial = singletons(next);
+        focus = choice;
+        bad = new Set();
+        const [row, col] = splitKey(choice);
+        snapshot("Try " + shape + " at row " + (row + 1) + ", column " + (col + 1) + ".", "normal");
+        const forced = propagate(next);
+        if (!forced.ok) {
+          trial = singletons(next);
+          trial[forced.cell] = trial[forced.cell] || "";
+          bad = new Set([forced.cell, forced.by]);
+          focus = forced.cell;
+          snapshot("No shape at the neighbor can meet this connection." + where([forced.cell]), "bad");
+          continue;
+        }
+        const after = singletons(next);
+        const grew = Object.keys(after).length > Object.keys(trial).length;
+        trial = after;
+        focus = choice;
+        if (grew) snapshot("Neighboring cells are forced by that choice.", "normal");
+        search(next);
+      }
+    }
+    search(local);
+    trial = {};
+    bad = new Set();
+    focus = null;
+    if (keeps.length !== 1) {
+      snapshot("This region did not settle on one repair (" + keeps.length + " candidates).", "bad");
+      return;
+    }
+    for (const id of Object.keys(keeps[0].assignment)) known[id] = keeps[0].assignment[id];
+    keptEdges.push(...keeps[0].edges);
+    snapshot("The other attempts closed too early. This repair is the one that stays.", "settle");
+  });
+
+  const lines = board.map((row, r) => row.map((tile, c) => {
+    if (tile === "#") return "#";
+    return known[key(r, c)] || ".";
+  }));
+  const time = lines.reduce((sum, row, r) => sum + row.reduce((inner, ch, c) => {
+    return inner + (COSTS[ch] ? COSTS[ch] * (1 + r + 1000 * c) : 0);
+  }, 0), 0);
+  const loop = oneLoop(lines);
+  snapshot(
+    loop
+      ? "The board is one closed loop. Printing it takes " + time.toLocaleString("en-US") + " microseconds."
+      : "The filled board is not one loop.",
+    "settle",
+  );
+  frames[frames.length - 1].time = time;
+  frames[frames.length - 1].status = loop ? "Solved" : "Failed";
+  return { frames, lines, time, loop };
+}
+
+function oneLoop(lines) {
+  const traces = [];
+  for (let row = 0; row < lines.length; row++) {
+    for (let col = 0; col < lines[0].length; col++) {
+      if (lines[row][col] !== "#" && lines[row][col] !== ".") traces.push(key(row, col));
+    }
+  }
+  if (!traces.length) return false;
+  for (const id of traces) {
+    const [row, col] = splitKey(id);
+    for (const dir of SHAPE_DIRS[lines[row][col]]) {
+      const [drow, dcol] = DIRS[dir];
+      const nrow = row + drow;
+      const ncol = col + dcol;
+      if (nrow < 0 || ncol < 0 || nrow >= lines.length || ncol >= lines[0].length) return false;
+      if (!SHAPE_DIRS[lines[nrow][ncol]] || !SHAPE_DIRS[lines[nrow][ncol]].includes(OPP[dir])) return false;
+    }
+  }
+  const start = traces[0];
+  const [srow, scol] = splitKey(start);
+  const dir = SHAPE_DIRS[lines[srow][scol]][0];
+  const [drow, dcol] = DIRS[dir];
+  let previous = start;
+  let current = key(srow + drow, scol + dcol);
+  const seen = new Set([start]);
+  while (current !== start) {
+    if (seen.has(current)) return false;
+    seen.add(current);
+    const [row, col] = splitKey(current);
+    const next = SHAPE_DIRS[lines[row][col]].map((step) => {
+      const [sr, sc] = DIRS[step];
+      return key(row + sr, col + sc);
+    }).filter((item) => item !== previous);
+    if (next.length !== 1) return false;
+    previous = current;
+    current = next[0];
+  }
+  return seen.size === traces.length;
+}
+
+const built = {};
+const checks = {};
+for (const example of EXAMPLES) {
+  built[example.id] = build(example);
+  const lines = built[example.id].lines.map((row) => row.join(""));
+  const opening = built[example.id].frames[0].cells.map((row) => row.map((cell) => cell.ch || ".").join(""));
+  checks[example.id] = {
+    repaired: lines.join("\n") === example.repaired.join("\n"),
+    deduced: opening.join("\n") === example.deduced.join("\n"),
+    time: built[example.id].time,
+    timeOk: built[example.id].time === example.time,
+    loop: built[example.id].loop,
+    bad: built[example.id].frames.filter((frame) => frame.pace === "bad").length,
+    frames: built[example.id].frames.length,
+  };
+}
+window.__checks = checks;
+
+const boardEl = document.getElementById("board");
+const noteEl = document.getElementById("note");
+const timeEl = document.getElementById("time");
+const countEl = document.getElementById("count");
+const scrub = document.getElementById("scrub");
+const playButton = document.getElementById("play");
+
+let exampleId = "first";
+let index = 0;
+let playing = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let delay = 280;
+let timer = 0;
+
+function frames() {
+  return built[exampleId].frames;
+}
+
+function draw() {
+  const frame = frames()[index];
+  boardEl.style.gridTemplateColumns = "repeat(" + frame.cells[0].length + ", 46px)";
+  boardEl.replaceChildren();
+  for (const row of frame.cells) {
+    for (const cell of row) {
+      const el = document.createElement("div");
+      el.className = "cell " + cell.kind + (cell.focus ? " focus" : "") + (cell.region ? " region" : "");
+      if (cell.ch && SHAPE_DIRS[cell.ch]) {
+        el.innerHTML = SHAPE_DIRS[cell.ch].map((dir) => '<i class="stub ' + dir + '"></i>').join("")
+          + '<span class="glyph">' + cell.ch + "</span>";
+      } else if (cell.ch === "#") {
+        el.innerHTML = '<span class="glyph">#</span>';
+      }
+      boardEl.appendChild(el);
+    }
+  }
+  noteEl.textContent = frame.note;
+  countEl.textContent = "Frame " + (index + 1) + " of " + frames().length + " · " + frame.status;
+  timeEl.textContent = frame.time ? frame.time.toLocaleString("en-US") + " microseconds" : "";
+  scrub.max = String(frames().length - 1);
+  scrub.value = String(index);
+  playButton.textContent = playing ? "Pause" : "Play";
+}
+
+function schedule() {
+  clearTimeout(timer);
+  if (!playing) return;
+  const pace = frames()[index].pace;
+  const multiplier = pace === "bad" ? 3.2 : pace === "good" || pace === "settle" ? 2 : 1;
+  timer = setTimeout(() => {
+    if (index >= frames().length - 1) {
+      playing = false;
+      draw();
+      return;
+    }
+    index += 1;
+    draw();
+    schedule();
+  }, delay * multiplier);
+}
+
+function show(next) {
+  index = Math.max(0, Math.min(frames().length - 1, next));
+  draw();
+  schedule();
+}
+
+document.getElementById("ex-first").addEventListener("click", () => selectExample("first"));
+document.getElementById("ex-larger").addEventListener("click", () => selectExample("larger"));
+
+function selectExample(id) {
+  exampleId = id;
+  document.getElementById("ex-first").setAttribute("aria-pressed", String(id === "first"));
+  document.getElementById("ex-larger").setAttribute("aria-pressed", String(id === "larger"));
+  show(0);
+}
+
+playButton.addEventListener("click", () => {
+  playing = !playing;
+  if (playing && index >= frames().length - 1) index = 0;
+  draw();
+  schedule();
+});
+document.getElementById("step").addEventListener("click", () => {
+  playing = false;
+  show(index + 1);
+});
+document.getElementById("back").addEventListener("click", () => {
+  playing = false;
+  show(index - 1);
+});
+document.getElementById("contra").addEventListener("click", () => {
+  playing = false;
+  for (let cursor = index + 1; cursor < frames().length; cursor++) {
+    if (frames()[cursor].pace === "bad") {
+      show(cursor);
+      return;
+    }
+  }
+});
+document.getElementById("end").addEventListener("click", () => {
+  playing = false;
+  show(frames().length - 1);
+});
+scrub.addEventListener("input", () => {
+  playing = false;
+  show(Number(scrub.value));
+});
+for (const button of document.querySelectorAll("[data-speed]")) {
+  button.addEventListener("click", () => {
+    delay = Number(button.dataset.speed);
+    for (const other of document.querySelectorAll("[data-speed]")) {
+      other.setAttribute("aria-pressed", String(other === button));
+    }
+    schedule();
+  });
+}
+document.addEventListener("keydown", (event) => {
+  if (event.target === scrub) return;
+  if (event.key === " ") {
+    event.preventDefault();
+    playButton.click();
+  } else if (event.key === "ArrowRight") {
+    document.getElementById("step").click();
+  } else if (event.key === "ArrowLeft") {
+    document.getElementById("back").click();
+  }
+});
+
+draw();
+schedule();
+</script>
+</body>
+</html>
