@@ -29,7 +29,7 @@
     font: 16px/1.45 "Segoe UI", system-ui, sans-serif;
   }
   main {
-    width: min(760px, calc(100% - 32px));
+    width: min(1600px, calc(100% - 24px));
     margin: 28px auto 48px;
   }
   h1 { font-size: 28px; font-weight: 600; margin: 0 0 8px; }
@@ -52,18 +52,18 @@
   #stage { display: flex; justify-content: center; }
   #board {
     display: grid;
-    gap: 4px;
-    padding: 12px;
+    gap: 2px;
+    padding: 8px;
     background: var(--board);
     border-radius: 12px;
   }
   .cell {
-    width: 46px;
-    height: 46px;
+    width: var(--cell, 23px);
+    height: var(--cell, 23px);
     position: relative;
     display: grid;
     place-items: center;
-    border-radius: 4px;
+    border-radius: 2px;
     color: var(--known-ink);
   }
   .cell.known { background: var(--known); }
@@ -78,11 +78,13 @@
   }
   .cell.focus { outline: 2px solid #fde68a; outline-offset: 1px; z-index: 1; }
   .stub { position: absolute; background: currentColor; border-radius: 1px; }
-  .stub.U { width: 4px; height: 46%; top: 0; left: calc(50% - 2px); }
-  .stub.D { width: 4px; height: 46%; bottom: 0; left: calc(50% - 2px); }
-  .stub.L { height: 4px; width: 46%; left: 0; top: calc(50% - 2px); }
-  .stub.R { height: 4px; width: 46%; right: 0; top: calc(50% - 2px); }
-  .glyph { position: relative; z-index: 1; font: 600 12px/1 ui-monospace, "SF Mono", Menlo, monospace; }
+  .stub.U { width: 18%; height: 46%; top: 0; left: 41%; }
+  .stub.D { width: 18%; height: 46%; bottom: 0; left: 41%; }
+  .stub.L { height: 18%; width: 46%; left: 0; top: 41%; }
+  .stub.R { height: 18%; width: 46%; right: 0; top: 41%; }
+  .glyph { position: relative; z-index: 1; font: 600 11px/1 ui-monospace, "SF Mono", Menlo, monospace; }
+  #board.dense .glyph { display: none; }
+  #board.dense .cell { border-radius: 1px; }
   #note { min-height: 3.2em; margin: 16px 0 10px; max-width: 68ch; }
   #time { margin: 0 0 16px; font-variant-numeric: tabular-nums; font-weight: 600; min-height: 1.4em; }
   .legend { display: flex; flex-wrap: wrap; gap: 14px 18px; list-style: none; padding: 0; margin: 0; color: var(--muted); }
@@ -106,8 +108,9 @@
   <p class="lead">Blue traces are already fixed. Amber traces are the repair being tried. A red flash marks a loop that closes before the rest of the board is connected, so that attempt is thrown out.</p>
   <div class="toolbar">
     <div class="group" role="group" aria-label="Example">
-      <button type="button" id="ex-first" aria-pressed="true">First example</button>
-      <button type="button" id="ex-larger" aria-pressed="false">Larger example</button>
+      <button type="button" data-example="first">First example</button>
+      <button type="button" data-example="larger">Larger example</button>
+      <button type="button" data-example="puzzle">Full puzzle</button>
     </div>
     <div class="group" role="group" aria-label="Playback">
       <button type="button" id="play">Pause</button>
@@ -147,6 +150,8 @@ const SHAPE_DIRS = {
   J: ["U", "L"],
 };
 const COSTS = { "|": 2, "-": 3, F: 5, "7": 7, L: 11, J: 13 };
+
+const PUZZLE_TEXT = ".......#.........#..F.......F....#.-......F.....7...-.....-.......-.......#..........7.....-.....#..F...F...#..#........F........F..7.......\n..7..|...|.L..-.........|F....J.J....J.....7.J.|.|..F.||.-.7.JL..-..||.L....|..||..JF.|.L-..L.L..F...7....7......F.L.|.|.F.--..-..L..J..FJ.|\nF.....LJ..L-.L..7.7|#F...........L.|....-J#..........7..#.7.....|..#.|...|....L.........-......F..........L7|...J...J.......-.7..|....-..#..\n..J.--...#.....|.F.....7.....7...FJ..|....#.7.|...LJ..|L..||..-7.J....#.J.-..J.-J.-...L..7..-...7#.L....7#...#|..--...-...7..7.....-....7...\nL.....FJ....J.#|..-7L-.....F...L7...|.|.J|.J...7.....#..|......|F..L7..L.F...FJF....L7..#..F.-...........7.........F.....#..#.-....-----..7.\n..7.....7.7F.L...F....-...#L.|....J.......L.|.7|..J.7.....F......-....L.........L...........F...7L-..-.....JFJ..F......F...7.-.7..F......7..\n|F.L-.....L...LJ...LJF..7.....J.7L....-..7........-.||.|.L..F.L.....#....#..F.J...|F.F.LJ..7.7......L.7FJ#.....J...|..|..L...........|FJ|.|.\n.|F..-.....--.....|...|#.FJ..7.-....-..-J....7.J..--.|..L.#L.L....7#....|....7...L......-J.|#L..7F.L..J...7.F.7.-....J.J.-J.7.-..J.|...#.L..\n||.|..-.L-..-7.#...|.J..J..-.JL.#.....L..|F....7.|..#..L........L........J.|..|...7L.F.F....7.J...-..-..J|...#........-.-..J...JF...L7L.J...\n....F..#..F-.......|...L.|.......7L.7.-7....-.7L.....||.J.--JL.7..-.L.F...L..7.L.-....#.|L.....L-...F.JL...|..-..|...#...7#.7F7...|L...7.JL.\n||.|...F....-.7L.|....F.|....7.7.....F..||F..7..7..-.....J....F..7.7#..#.J........7..F.|...|..|.-.|......|......-..L...L.............-.....#\n....#...F.#F.#.7..L.FJ.|.-........FJ..#.........J.7#..||..J.|...F.....J.J..F.F.#F-....|.|..|.J.....L..J.||F--.J...J..7...-J|..L.|.FJ....FJL.\n..7...L.......7....7L......LJF-J#..-.L...J.-7|...-.F.F....F.|.F..#...#....#....F....FJ..|...L.L.|.......L..F.#...L..#..L.....-...|.F...L....\n.J..|......|.|.J.7#..J.--.-.......7....|..7.......7.F.#..F.#...7....7......|.J....L....7.......|.#|..J.J....L.|..#.L.F.....|........L.-...-7\nF....-.FJL.J..F-...JL....F.F..-..F.......||....|...|.7.......|#..-..|.....|....#.L.....J||.7..J.L..F.....|..-J..-.J.J.L.L.L.F-.J|.|....7L..|\n.-..-.|...7.-...J.-..-....|.7..#F..--.L.....-J....|.....|..|.....F...F.L...|.#.....||.-...F.|..L.|..F.....L......-..FJ......|#.......F....L.\n..#..|..7#...-7...F..-.L-J.#.........-.L-.....-7....L7.|.F...F..7L.7.L......L..||..J..F.F7.7.7.F..7..L-7L.F.|F.....#....7L..|...-.---..-....\n....L.|....J.....-.|...........-....F........-....|..J....#F...........L.7..7|...|..-.......7....7..-......-......J.J...L....|FJ....-..-...|\n..L....L....7.F.L.7..F..-.L.....|F.||..L.||.L.-......-JL.|F....||.LJ.L..-..-..|.|..L.F7..#.F..L.#..#..|.JF7..--.-J#|..-...JF.....F...J.7....\n..#.7.|..F.|..|..#..|..L.-..--7L...J.J|....L.F7.|..F.......7.F.|.|..L..L.#.-.....|..J..|..J.....FJL..L......-..........-7....|F.|..7#.-...L7\n........7.#.|..J.....J..F..F.....7.......J..|....F...F.#.7#|L..||.J..-....F.L-.|...|..L..|.--..#...|..F.F.....|...J|FJ.7..|..||#.....J.....|\n...|LJ...L....-.|.|.-..|....7..7F.L.-..J|....L..L.F.J.|.J....-...#..#....|.|..|.L.F..-......#L..-...#..-........F7...-...|.JL...|..F...#...|\nF.....7L.F...F.J.||#.7|.||F..L.|.7..-.|....J.....F.....L..F...7|...|.......|.......7..#.7......L.-.|..F.F7..7..........|L..........|.J#.-7..\n.....#L.....|.-.............L...F....#..#.F.-...J...F.J...|.....7F...-..7L...|.||F..|..#....-.J.....L..L.....FJ..L-J.F-...JF7.--J...L..J...|\n...|#...L7...#.JF...L.7.J.|...J..7.|L.J.......F....F...|.J.J|.....|.F..7..7.......7#.F..J.-..-..|..|#.L.#.J#F........J..L7...J...-.-.L.F....\nL.L...F.F...L....|..-7...L.|L7.J#....-.-J#.J.L...|..#.........FJ...|.-...-....7..F..J..J....L.||...|.........7L.J..|...L...F-...--..|...#..J\n...#.7L...7..L.-......J|L........J.JL..F...F.F....7...|.|F..7....-7.7...L-.F...-..#L.|....7#.J......L..#.F.J#|...-...F7......-.|...J.L.F.#..\n..|.....-........7.......7..F-7.L.7..-......F.L.J....7....L...7..#.7....F....F......J..|F......#.-J..J....#.......F7.......-..L..-..|....7..\n.J.J..F...L.#LJF.....7F.|.#........|#....7.7......--7.|..F..J#L7..7...|L..--...-.|...-J..|.|F...L.7F....J...--7......7F..7...|....F..J#|....\n|....L..J..--...L.L.J..L....J..|.|....|.-.F.#.7#.7.-.....|#..#..LJ....|..J...J......|..F.......|..L.||L.--.#...|.7|L-.|...7...L-.........#.|\n|.F.J..-..F..--.........-7.#..|...|..|...7..F...#.|....L....L........L.L.......|...-....--.7.--........F..-.....J......F........J...L..J....\n||...J#.7..F--.#F--.J..#..L....|||....7.J..J.-7..J..||....|..JFJ.-7...F.J...7L7.LJ..#.|...#....#.7L......-.JF..F..F.|.....F7.......F7|...J.|\n.J.|.....J|...L......7L.L..J|.......|F...#..#..|...|....7|.|F....-...J.#..F..F....F..J.....|L...#L.....|..7F....7..#..7F....7.-J.7#.........\n.....--.....#..|..F.#..L-J.....LJ......F.FJ.FJ..#|....F-.....|.L7...-.L.J|.|..F.7..#.......|..-.....F...|...F7.7.....7..#....|F...7L-.L..7..\n..7....J.|....J..#.L..J..7.-7F.....|.#.|#.7...|..||.....FJ.|.....||....F-.|.||....|..L..||#....#L.|.....|.|...J.7..L..-..JL....7.-......J.J#\n...J.7..|.........J....J#..#..F.-.L.|....F......L...L....7...L.|....L.|..7.||.7|.|.J...|....||......|F.|...JL..#.....F..F....JF.#...7..#....\n.7#...J......-...F..F.....F.F..7.-..|L..|...L..|...L7L.F..J.L.|L.FJ..|..|....#..|.-.|.#..|L...FJ...|....F-....J.....J....F.....F...F......J.\n|......#..F....#..F..-.-..J...#...-...-..J.--.L.L.F.......-.....J.F-J..L.LJ|..L....|.L.L...J|...|.F.LJ.....--..J..#...L-.L...|L..J..F..-...J\n..L..7..|...J.7..-...-.....L...--....-....-....-.....L.....7L.||....7|.......J..J.|...J...|....|.|L7.....F...--..L.#FJ.....J.......J..L..7F.\n|L..#..|..F....J......7F...-..-.....J.--J..FJ...-7F.....J..J.....7F-..F.L-.7...7.J..|.#.......|........|..F.-..7........7.-....L7.F.|..|..J.\n...L.7.|#...JL...F-.|...#.7.J..-.-...J..........#...J.-7.J|.J#......7.......F.F...L....F.J..7.J.7..#F....7......#...7.-..F.L.J.-JL...#L....|\nL...7.|..L.#..|.#.-....|....-.L...|L....J...J.7#..L..-.||.....F-J.7F.|.L.7.7.#L....7..J.F..7.7.J....L..J..J.-.--.7.-.F.-..L...F...7.7...|...\n....J...|.7......-.F....L.L--.---....F...7....|.JF......|...|L......7...#....-...7|.L.#L.L...J..7L.|....|F.F.--.-.#..|F.J.F-.J..J||........7\n...L.|.....J.JF.L7|.7..L7.F...F....7L.LJ#.|.7..|....L7#|.....F.L...F.....-.JF.J.7....7#.-...|F.....L........#....-.|L...F...#.......LJ..|.-.\nF......-.7...-.............|...7#....7..7.....|...L...7.F.F...L.F.L.#.--J.-7.#......7...-.....|.-J......#..F7..J..J.......7L....-.-......L.#\n.-.-7.F.....F.F.7..L.L.#..||.....-..7.....L.|.|..L.....|.7...J.JL....L........J.-....F.F...F...#..#FJ|.|..J..J...L-J....F...LJ.-....|.......\n..F....F.......F....-.L.....|.-.L....-..#..7||.FJ..L..#...#F..J........-7#..F.....7#..#L--..-.|..L......L-......J......J..7.-....--...#.J..J\n.L..J.7.|...F.-.F.F....7..#L......#......F-.......7..L.7.L...7...JL...F7..#...-.....#..........J...7.7....--.#....F......J.-..--...-.#.7.J..\nL.--.....L.....7.#....J..F...-..7..-.|..J...|.L7......F..-J..JL.|...L........7..F...F.|.-....-7...-......J..###F...L.L7|..F.-.F..7.........J\n.-....J.L...L...|.7.J.#|..7F..7.|F..#.L...#L...J#.|..|.7#...F....J.7..L...-7..J#...-...#..7..F.|.J..J..J..|..#......7......F.....L.L.--..J..\n....F.F.F-.7..L-.|.J...........J..#.....|.....F...........F7...L....|F...-......7....|....J.7.....|F.........FJF.7.#.J....#...-.F.#....#..7.\n.......7..7...-.7...|#L...L..7#.7..F-.L..L.LJ..|L.J.|.J..L...|..F.7|....L.7.7L...#.J...L.....#.J#L....J#.-.J....#...F......|L........J.7.7.J\n#...J..|.-..7..7..||..............L..........F..-..|......#|......|.7#F.F.L.....-....FJ...F7..#.7..F7#........JF..7...J.J.J..-..J..|..-.....\n...J......-..L7.-7...FJF..|...-.F.-7...|..-..|.F..J..FJ.....||..7........|..J...7F....7..|........L......-..7L..|#L-...F.L.JL..JF.#.|..-..J.\n.F..J....F.#L..............-.-.J....-.#.-...|.L..J..#...|.|F.....|..#L...|.-7...|...7#L....#L--.7....7...7..L..J....||..|.7......F.|..F.7..|\n..7L....L....7.J|...||.--.-.-.-.J......-...#.|.........|.J.L.|.J..#F...-......-..|..J...-.#....#..#.7...7.-......7.J...FJ|......J...L.....L.\nL-.....-..|.7..7..L7|.#....-.-.-......-..LJ.JL.L..7.-.|...L.|....-...7...F.-7...L...7|F...7.-....#...7...-....7.|..#L......F7....|.-....-...\n..#.|F.......|#.|.-..L..-...F......-.-.-...|.........7.--.#|..-.L.L...L...#.....7#L-..L7..|#...J...F....-...F........-.|.F.....J..L..|...--.\n...|..--..7L...J|..7L-.F7L...#.JF7F....-.-....-J..-.J....#.....7.....7..F...F.||....#L..#.........7..F.|.-.L..|..-.J..JL.L-.L-.---.JL.|....7\n..L...F....F.-...L7...#....-7.7..|....-..---.......-.-.F.....F7..F.LJ.|#..7F....LJF.......|.7..7..J..|....#..L..J...||.....-....--..-....-.J\n#.....J...7...-...J||.FJ|....|....---.-......7...L-.-...F..J...J..#.....-...7.7F-.....-.-7.#.J.....||.F.7...L.#F...L....J|..-.F....-.||.-...\n#.7F....FJ.J...F.-...|...--.L.L7|F...-..-.7.-.LJ...-.J...7...|#..L.|.-JL.....#.|.....7......-..F.....J...F-..|.....F.J|....-.L....L...L..J..\n..L.F.#L..-.-...7...7.-....F.F.L..F.-..-.-...7...L..F.....|L......J.....-..L-7L....FJ..7F.7F.F....|.#..J......|.-...#..F7.-...7..-..F7..-.J.\nL.......#L...7.7..F.L..7.#L...L...........7.F..|.F.......|...7|..|.-...7F.7......L....F..#..L..F7|.|....F-.L.....-J......L.||...F..7...7.--.\n....|.7..-....|.|..#..-.|....-.-.L.F..|.--.|..|....7..F...-.#|....|.-....F.|..|.|..F.LJF...-.......J.7......J.F.-..---.#..|....J.|||....|F.#\n...|.#..--..-..|.|...F...L...........-....#..J.L.-J.....-..7....|...7.......#....J..F...F....F7.|.....|.-..7...-.F-........-.J..|...|FJ.....\n..F....|.....J.|..|L7..|F.-.-.J...F.7.7..........-..-..J..F...7...|F...|.|.7..#...7..#.7.7.#......-.L-.|..J.J.-....--.--.|F...F.L.7|....F...\nF7L.|....-..7...J..#.............7.....JLJ..F.-....7.-...L...|..|....7.......L...|..F-J.-...7#..LJ.7..#.J....J.-..L........|...-.#|.J.-..F.|\n.....L........F...F.-7.|.-.--J.F....F.#..#FJ...7......-J..#...L..|.......#..L..-7......F.7.|..F...J....-.JL...|..-.-.--7.-7.J.-..F...L....-.\n.....F7|L.F....||..7......F.F.|..7F..|.J.-....J...7L....|...7..#|.||..F-..---.|....-...|#...7|.-.-.-..-....-.L..F...#...-.....F7..F.L.-.J..#\n#LJ.-.....JL.#|...F...F....L..|F-.|..J|.-...L........LJ...|....7........|........J....7|..-...-......JF.#.7.7.7...........7L....|..F.F7..|..\n......|L.......L........|.J......-.L...L.-.--..L.#.....7....7..|L.|.F.-...#|.|..#..|.|L.L...-...7L.....|.J.....7F7..LJF..|....||.L-.|...L.F.\n.F...J..#.7.L-..7L7..L-...7...F.-.#..F.7.7....L.-.LJ.-........|..#.J...F.......|....L....F-.-.-....F7.|.L....L....JL...F.........F.-.L.....7\n|.7....J.....#F7.F.L...-...L7......J..#...J.JL.-.J....|..L7|F.....F.F.L...-.J#..L..#..L7|.7..7.7..L..|.|..-...J..#...J#.L7.|.F.-.J#..7|..L..\n|F..7.|.J|.7.....|#...J...|....-J|..-...L.......#..L...#L...L-.....|..F-7..#..#..#F..|...-..F....F.-..|.L.......--.L...L..|...-....L.......#\n|......J..#.-.-......F......-.-...--.JL...|.-.7......JL..F.L..J..F........L.....L.....L.7F.....F..F.7....-.7...J..F.-..-JL..-...-.L.J..L.J..\n.....F......F-...|..|.....L....#....#..L.....7L.LJ.|..F-J....L...JF.|.-.|.....-....F...#..L.#F..F..#.7..-...F-..|..-..F.7..L-..L..7F..-.....\n.7F.|.7...JL..-.7....-..F...-....F....L..JF.-.......|L....F7F......#...7.#F7.7..J|.............J.|..7.....J.......7....#.....J.-.#..L.....J#\n#..F...#.7.....#.--.-..||.-...LJ.JL.-......F.#..JL......F....#..F.F7.-.JL......-..#.7.L.|.-.-.....|..7FJ.J....L-..|...F.J..J......F..7.7..-.\n#F...J..-..7.7...-.-.J.....7F-.-...-..-..-..L..J.....L.7..F--..7.........-..7|..#..........-.-.-7L..7L....J..F.--..L........J.J..L.F.J#.7F..\n..L....F....#..L..-....F......-.....--.....7.JF.J..#F.#|....--....J...JF7#....J.....L-..L...F.....F7..-.#F.--.#.......F7..--...............|\n.-.-.J...J.7..F-.#..-.L...LJ|....J.-..#.J..L...F..#.......J....7|F..J......-7..-.L.L....F7.|........#..#..#.....F.L.F7......F7#.L7......L.L.\nF7.....7....J..........F.....#F...#..J...--...F.#...F.L.F....|....7F.|.JFJ...|#....7.........#F..F7....7....|..|...#..J.F.J.......-.L.#F.F.#\n....J.J...7....L.-...JL...#F.F.L......J.-.7.7..F.|.||....F.7L..F--........|.....|...F7.7.-..J.......7.7.-..|....|...JF.......7..|F.L...J....\n..7....-...J....-.--...-7#..|...-.-..F.|.7....7....|.L-......F....#..L...J.-.7|...JL...|..J#......#....F..-.L.L.L.L.....7...|.F...L.-....F.J\nF...|.F..|#...|L.-...-......|#......J...|..7......L.L7FJ....J.7..J.JL.F...#...|..|..-....#.-...L.F...|L.#..F.........7.J...||L...F....L.....\n.LJ..J.7..F.....-.J|..7.7L.J.--.L.L....7.F..F.-.F..-....LJFJ....7.J.........||.....#.-..-...7.....L..|......#..||L......--7..-7|...J|...L7..\n|...#......F7F7......7.#....7...7......J|.-..F....#.7.7....#|.J......7.|F.L7..L..JL....7F...J|..JF..7.L--.-..7.......F..F........JF..-.-7...\n..F...L-..F.L..J#..F-.L.-.|..|.7.-.JFJ...F.-..#.F......||F7.....##|||...|.7.|......JF..J.7.-......F-.|.....--..7..|.||F..-.-...-7.........F.\n|..-.7.........-..#....-..L.L.#.-.....---.#.....J#|........|..#...J|.|.|.F...#..|.-.|.L..J#..7...|....L-.-....7......J.7.....|....-...JL.|..\n..#....#F.F.|.J.7L.-..-..|...7.-.L..-..-.........7..|L7......F.|.L7...|||.#.|..F...L....|...7.-..|F7.|..-.J.||.....J..#..--.7.7|.F.7L...#.7.\n.|...-...F.#......F-.-.....7.........F.F-.F.-....JF.....J.FJ..|.....||...|........J...L7||.#.F.J..|..JL...-...L.-.-.....-..F.#....7...J....J\n|.L.--..-.F....-......J.7.....7L-.-..........F7..#L.7........|...J.|....-.|..F.F.7...-....|......#..F..-.-..7F...7.--.J..7..F.LJ|..#|..-....\nLJ.....-.-.F.--.-7||.-...7..L..--....J.FJ.-....LJ..7||...-..|..||....|.L..|.#...#.J#..-..|...J........L..-..|..-..J..-..F.|......L-.........\n...F.7F.-.-...--......J.#..F..F7..F....JF..#.J...L........-.J.|..L..F.L7.....J......#F........J.7.7|...--....-.....J..J..#..--..L...|.7.|.|.\n...J#....-..JF...7|...FJ.-J.F..L.....|....L..-....J.|F.|.7.-....L.#......FJ|...J|.J....|...F.L...7...|........7...7..F..L..-...-.7|........|\n.7..#F....7...|.#....-..J.....|...--...L-.F.#...7.......F...-..-..F.L..||..J.L7.JF.-.|...F....#|......F---.7.-...|..-.L.....7F..F..||..L.#..\n..J....7.....JL...---.7.-.#....L....-..7.-J#.....-.LJF-....#....-7...-J.....|..L..7.7.L.|....|.....FJL........7...L-.F.....#|.7.J#L..J......\n...FJ....L....F7L-.....7..F.L-..-..-.L7...........7.....7|..JF-...|.#...|.....-...J|....|#.F..|.-.......#..|F7..-...L.F...F..F...#.7.....JL.\nF....7..F.|.|.......J.7..L.F..F7........F.-.F-.F.#.....J...|....|......|.|..J...||..|F-...J..F......LJF..J#.......|..#....J|L.#.......L....#\n.F..7|.......LJ.L....#......#...|.J.7F...-......L..J...--.J.......JF.|.....-.|F.....J.-..F....7LJ.J........-.7F7...FJ.-........|..||||.-....\n..F.|.L.7..#..7|...|..7..F.-..-....-..|...-..J|..J...F.....F........F.|.L.L.....||...#.....7...-......#...7.7........J.J.J.7.....7.||...--..\nF...JL......7#..L....|..JL.--..-J.-....J..-.L...|.JL..-.F.|...J.F.|..F...F..F....||FJ...JL......|.#L.#.7F..J.-.-JL7F.-...FJ.7.....|...|L..F7\nL-.....L.L.J.7.L...J..|.......F....-.-..J....J..|........L.|........F.#.J.....|.|....L......|...||..F.||..........|.#..|...7.J..L7...L.F...|\n....7|......F..7.L...7...-..7...-.F.#.7#..|.L.|..#F..|L.#...|.|.7|...F....||..|..||F.#|.F7F.||.|..|..|..#F.F.--....L-.L..-J.......J.-.......\n..-....7..FJ...JL...7.|#F....L.7.....|.....|....L.........|.......|.||||.....|......7..|.|...||.|...|..L.......-.L...-...-7#...|.F7.-....--7\n.-..F.J..#.........J........-..........J||.||FJ|FJ|..#..|||.|..FJ|....||.|.J...L.|L.|L..|L.|.........|..|L.7..J..F..-.......-.L....F..--.-..\n.....#..#.-.JF..#...F..F.F.|.-.F.J..F.|............#..7F..........||.|......|.|.......JL....|.J..|..J..||.........|..-J.7..-...F7.J........7\n#F7....L..F-7.F.-.........|.......JF.#...|.|L...#|..JF.|..|.7.L.|||....J..#|....LJ.7.L....L..-..J....-J.....7L..J|..-.....F...L....F.....L..\n.....J...-.....-.F.||......J#.J#....F.JF....7......-.L...........|..|.#..-....FJ..F...7|.7.....L.L..J..|.|.....L.....-..........|#...|..|...\n.F.L...|...J..F......#.F..-..#..-JL.....7F.-...|.7L..-J..|.J..||..7#|...F...7....||#.|..#.||.|....|.F.|...L.L.#.J..|...J|.-..L.|...J.JF7.J..\n..|...7..L.F.#....|FJ....7.....F.7..L....|..7|#....L.-.7..L.....|F....L..7.J..L.......#F.J|.|.7.7L...7...L....7...|.7....J.-..#.-J........-.\n#......F....#.--.....L7.#||.-...#..F..F.-..FJ..J.#..F...F...L..J..7.7..J..#.J|...F..|L...7.....7......#...--...|.|.7..7.....7..-.-JF-....7..\n....#.JL..7......J...7........|..J...L...7|..||..........|.7....J..#.|..L-......7.7FJ.JF-.|...#..L-7.-......7.J...F..|..7.7|..F.....-..-7..#\n..J##F...FJF.|.........J|F.F...L-.|#L...F..7....7L..F7..-J#..#....F...7..FJ||....F.L.J#....|.-.|.F.J.7...F--.......#.....|......L.|F..F..F..\n.-.#...J.......F..L.L.....#..F..-...7..#..7...|F......L.....L.|.||...F....7L.L..7.-.....-J........F.|.7|....#.F.-.L..-.......||..|...|..LJ..\n....J....-...|.....F.|..-..JL.F..F.7..#..|...#..#L.7||.....|.J|...F-..#..F.....||....-.L..J...7L.|...#..L-.......J.-..J....-.....JL...JL..L.\nF.F...#.F.F.F..#.|.||....7....|F........F.|...J.7....|.L.L...F..-.........#|F.7....L..#.JL.-....7.....|L......#.F....-...F...L7.-..L.#..#..|\nL..LJ#.J...#..........#.-..LJ...7FJ..|.7....#..-...F-.....7.|L....#.|#|..L.....|||..FJ......7.7F..J.....F.....FJ...7..J.-..L...7.........7.|\n..-.-........-..F.|..-.J.7...|.F.L..7...|....F-...L.....7..|..J.7F.J.7..L.J#..FJ..#...L..7|..|..#F...L.|.....#.7.L.....7.....J..L...LJ..F...\n.....7..#..|L.L..#..L...JLJ.L.|.7.J....7....J..F-..F.F....7.J.....-...F..#.7.....F..F..JF......F..L..-..F.L...-.L..|.7F....L.....F.7.....#|.\n.--...J#..........-7#..#...J...#..7..|.....-..J.....#...L-.#....F.#.L.........F7.J|..7...#.|L...|L..L....#.............--...-.LJL.#...J.L..J\nL.7..#.-..#...J.|L...#F.....|.J.JF..J.......7....F7L.-.#.......-......#..-.F....7..|..|.-....|.7.-.|.7..F..|F7|...L..|....--7....7..L..L....\n...JF...7..JF....#...-.LJ......J..#......J#..|L.|.|..7......L...7.-......F..|.F..|..L....J..J.|.7..||.F..-...L...L....|#.F.7....-..F.F......\n|...JF.|..7..#|.J.7...7.7F...L.....#..JL....7..7....F.F.7.7..-..J..JF.|...7|....FJ|...|.F..-..J#...|.L.F.-J.......--7|....#|F..-.7|.|....J.J\n.F7..|..|..L........J..|.|..F-J.7...JL.7..L.......J...|....F.7.L.JL....L.F...7.....J#F...F..L...|F...F..7..F.....7....7.-........J.....7..-.\n......L..J....-.L-7.-J.....J.....J|.7.......7.L.|F7....L7...#||.-...|...#..7...F..#..|..F....7.....F.........|.L..J.J#..-7L......##...7.....\n.J.-.L.7#.7|...#..L...-.F.....-J..J#...|.....L....|F.......-.....F.-.L.|.-......L..JL....7L..|L.L.|.....J|..L..7L......#........F......7L...\n.....7.J.J....J.....JF...-.7.7......-...F...F.F.||.....|F.F.JF.#..#.....L..F.J.L.7|........|.........J.......F...F7F.FJ.......J.....7....F.#\n.F.J....L-7...-.F.F...|L-...JL.|.---..LJ.L...|....|..|.....-..|..F.L...J..J.-........L.7.....7L..|....J....JL..7.......L...#L...F7...|......\n....J...#....|.7.|...|...7...#F.....-.7........|......|.J...7..|.JL.--...F...|.||.LJ.....7#.7|..|.....7.F....-....|..F........|.|.L...7..7..\n#....|.7....|.|.J.J..J#.J.-......F7....|...J.L..L...|..#.J.....L......-...|.|.|..|..-.L-...#.....||.7|......|...7F..L.#....L.....L.J.-.|...7\n..FJ|.J.L7|L..JF.#..|....-...-7....|.L..|#L.L...-.#...-....J.F....#L.F.J..|......|L-..F.F....7.JF.....|L...|.........-.FJ...JL-...-.#.......\nL......J.......JL....|F.F..7.#|..|L...JL.F....J....--..7F.F...#.....-...FJ..|.|...F--.....--..#..F.|F..FJL.|..-.7.J...J.-..J.....-...J.-..||\n....F.-....L..7..L.J..J|.|..|..|.....L..#..F....L.F-...|.#.-.L.|...F7..|...-.....J...FJ#....-....J#.......7..F.......-.#.....||...|.7...7.|.\n....J..7F.F.J..|.7F........|.L...LJ.|..|.-..#.7..7...--...-...|..L.......L..7.-7..........7....|.....|...-....#..#|..-....7L........|..|...|\n......#....-....#L...L...|.....|.F.J.........7.J#.JL...7..FJ....F...J...-..|.7...7..-7F...|.|.7..-JF..||L.7.....#..L..7..|.F.||..-.#.|..LJ..\n.|..J.............--..J...|LJ..|..-.-...J...-.#.-...-...|.L..7...7.-...L.F....J..........#...-..J....7........7....7....|...#.....L...#....7\n....FJF.L...7|..7....7....J.......F....|...L.......7...|...L7...F.|.J.J.J......JL..7.7L---.--.-..L7...L7F.-....|.....|....|L--.|....---.F...\n##........LJ......#....#..#.....#........#....J...J......#............#.....#....................#..#........#....#....#.........#.........#";
 
 const EXAMPLES = [
   {
@@ -199,6 +204,15 @@ const EXAMPLES = [
     ],
   },
 ];
+
+if (PUZZLE_TEXT) {
+  EXAMPLES.push({
+    id: "puzzle",
+    name: "Full puzzle",
+    time: 8770222102,
+    board: PUZZLE_TEXT.trim().split("\n"),
+  });
+}
 
 function canon(list) {
   const have = new Set(list);
@@ -514,10 +528,229 @@ function evaluate(local, ports, cellset, pathCount, pathCells) {
   return { bad: false, assignment, edges };
 }
 
+function committedLoop(local, ports, cellset, pathCount, pathCells) {
+  const assignment = singletons(local);
+  if (Object.keys(assignment).length === cellset.size) return null;
+  const inside = {};
+  for (const id of Object.keys(assignment)) {
+    const links = [];
+    for (const dir of SHAPE_DIRS[assignment[id]]) {
+      const [row, col] = splitKey(id);
+      const [drow, dcol] = DIRS[dir];
+      const other = key(row + drow, col + dcol);
+      if (cellset.has(other)) links.push(other);
+      else if (!((id + "," + dir) in ports)) {
+        return { cells: [id], why: "This shape steps off the damaged region." };
+      }
+    }
+    inside[id] = links;
+  }
+  const used = new Set();
+  const edges = [];
+  for (const portKey of Object.keys(ports).sort()) {
+    if (used.has(portKey)) continue;
+    const parts = portKey.split(",");
+    const start = parts[0] + "," + parts[1];
+    const entrance = parts[2];
+    if (!(start in assignment) || !SHAPE_DIRS[assignment[start]].includes(entrance)) continue;
+    let previous = null;
+    let current = start;
+    const chain = [current];
+    let complete = false;
+    while (chain.length <= cellset.size) {
+      const next = inside[current].filter((item) => item !== previous);
+      if (next.length !== 1) {
+        complete = true;
+        break;
+      }
+      if (!(next[0] in assignment)) break;
+      previous = current;
+      current = next[0];
+      chain.push(current);
+    }
+    if (chain.length > cellset.size) {
+      return { cells: chain, why: "A loop inside this region never reaches a fixed trace." };
+    }
+    if (!complete) continue;
+    const exits = SHAPE_DIRS[assignment[current]].filter((dir) => {
+      const exitKey = current + "," + dir;
+      return exitKey in ports && exitKey !== portKey;
+    });
+    if (exits.length !== 1) {
+      return { cells: chain, why: "This path does not come back out to one fixed trace." };
+    }
+    used.add(portKey);
+    used.add(current + "," + exits[0]);
+    edges.push({ a: ports[portKey], b: ports[current + "," + exits[0]], cells: chain });
+  }
+  const cycle = premature(edges, pathCount, pathCells);
+  if (!cycle) return null;
+  return { cells: cycle, why: "These traces close a loop before the rest of the board is connected." };
+}
+
+function sameTraceExits(ports, cellset, pathCount) {
+  if (pathCount <= 1 && cellset.size <= 2) return [];
+  const byCell = {};
+  for (const portKey of Object.keys(ports)) {
+    const parts = portKey.split(",");
+    const id = parts[0] + "," + parts[1];
+    if (!byCell[id]) byCell[id] = [];
+    byCell[id].push(ports[portKey]);
+  }
+  const ids = Object.keys(byCell).sort();
+  const pairs = [];
+  for (let i = 0; i < ids.length; i++) {
+    for (let j = i + 1; j < ids.length; j++) {
+      const a = ids[i];
+      const b = ids[j];
+      const [ar, ac] = splitKey(a);
+      const [br, bc] = splitKey(b);
+      if (Math.abs(ar - br) + Math.abs(ac - bc) !== 1) continue;
+      const pathsA = new Set(byCell[a]);
+      if (!byCell[b].some((path) => pathsA.has(path))) continue;
+      let dab;
+      let dba;
+      if (br === ar - 1) { dab = "U"; dba = "D"; }
+      else if (br === ar + 1) { dab = "D"; dba = "U"; }
+      else if (bc === ac - 1) { dab = "L"; dba = "R"; }
+      else { dab = "R"; dba = "L"; }
+      pairs.push({ a, b, dab, dba });
+    }
+  }
+  return pairs;
+}
+
+function pairWhere(a, b) {
+  const [ar, ac] = splitKey(a);
+  const [br, bc] = splitKey(b);
+  if (ar === br) {
+    const left = Math.min(ac, bc) + 1;
+    const right = Math.max(ac, bc) + 1;
+    return "Row " + (ar + 1) + ", columns " + left + " and " + right;
+  }
+  const top = Math.min(ar, br) + 1;
+  const bottom = Math.max(ar, br) + 1;
+  return "Column " + (ac + 1) + ", rows " + top + " and " + bottom;
+}
+
 function where(cells) {
   if (!cells.length) return "";
   const [row, col] = splitKey(cells[0]);
   return " Row " + (row + 1) + ", column " + (col + 1) + ".";
+}
+
+function chooseRepairs(repairs, pathCount) {
+  const grouped = repairs.map((options) => {
+    const bySig = new Map();
+    for (const option of options) {
+      const sig = option.edges.map((edge) => {
+        return edge.a < edge.b ? edge.a + "," + edge.b : edge.b + "," + edge.a;
+      }).sort().join("|");
+      if (!bySig.has(sig)) bySig.set(sig, { edges: option.edges.map((edge) => [edge.a, edge.b]), assignments: [] });
+      bySig.get(sig).assignments.push(option.assignment);
+    }
+    return [...bySig.values()];
+  });
+  const forced = [];
+  const choices = [];
+  for (const options of grouped) {
+    if (options.length === 1) forced.push(options[0]);
+    else choices.push(options);
+  }
+  const parent = [];
+  const size = [];
+  for (let path = 0; path < pathCount; path++) {
+    parent.push(path);
+    size.push(1);
+  }
+  let closed = false;
+  function find(path) {
+    while (parent[path] !== path) {
+      parent[path] = parent[parent[path]];
+      path = parent[path];
+    }
+    return path;
+  }
+  function snap() {
+    return { parent: parent.slice(), size: size.slice(), closed };
+  }
+  function restore(saved) {
+    for (let path = 0; path < pathCount; path++) {
+      parent[path] = saved.parent[path];
+      size[path] = saved.size[path];
+    }
+    closed = saved.closed;
+  }
+  function add(edges) {
+    for (const [left, right] of edges) {
+      let a = find(left);
+      let b = find(right);
+      if (a === b) {
+        if (size[a] !== pathCount || closed) return false;
+        closed = true;
+      } else {
+        if (size[a] < size[b]) {
+          const swap = a;
+          a = b;
+          b = swap;
+        }
+        parent[b] = a;
+        size[a] += size[b];
+      }
+    }
+    return true;
+  }
+  const assignment = {};
+  for (const option of forced) {
+    if (option.assignments.length !== 1 || !add(option.edges)) return null;
+    Object.assign(assignment, option.assignments[0]);
+  }
+  const solutions = [];
+  function search(remaining) {
+    if (solutions.length > 1) return;
+    if (!remaining.length) {
+      if (closed) solutions.push(Object.assign({}, assignment));
+      return;
+    }
+    let chosen = 0;
+    let legal = null;
+    let fewest = null;
+    for (const index of remaining) {
+      const fitting = [];
+      for (const option of choices[index]) {
+        const saved = snap();
+        const ok = add(option.edges);
+        restore(saved);
+        if (ok) fitting.push(option);
+      }
+      if (!fitting.length) return;
+      if (fewest === null || fitting.length < fewest) {
+        fewest = fitting.length;
+        chosen = index;
+        legal = fitting;
+        if (fewest === 1) break;
+      }
+    }
+    const rest = remaining.filter((index) => index !== chosen);
+    for (const option of legal) {
+      for (const shapes of option.assignments) {
+        const saved = snap();
+        if (add(option.edges)) {
+          const previous = {};
+          for (const id of Object.keys(shapes)) previous[id] = assignment[id];
+          Object.assign(assignment, shapes);
+          search(rest);
+          for (const id of Object.keys(previous)) {
+            if (previous[id] === undefined) delete assignment[id];
+            else assignment[id] = previous[id];
+          }
+        }
+        restore(saved);
+      }
+    }
+  }
+  search(choices.map((_, index) => index));
+  return solutions.length === 1 ? solutions[0] : null;
 }
 
 function build(example) {
@@ -526,31 +759,110 @@ function build(example) {
   const { paths, pathCells, pathCount } = fixedPaths(possible);
   const regions = ambiguousRegions(possible);
   const known = {};
-  for (let row = 0; row < board.length; row++) {
-    for (let col = 0; col < board[0].length; col++) {
-      const shapes = possible[row][col];
-      if (shapes && shapes.length === 1) known[key(row, col)] = shapes[0];
+  const baseKnown = {};
+  const base = board.map((row, r) => row.map((tile, c) => {
+    if (tile === "#") return { ch: "#", kind: "wall" };
+    const shapes = possible[r][c];
+    if (shapes && shapes.length === 1) {
+      const id = key(r, c);
+      known[id] = shapes[0];
+      baseKnown[id] = shapes[0];
+      return { ch: shapes[0], kind: "known" };
     }
-  }
+    return { ch: "", kind: "open" };
+  }));
+  const opening = base.map((row) => row.map((cell) => cell.ch || ".").join(""));
   const frames = [];
   let regionCells = new Set();
   let trial = {};
   let bad = new Set();
   let focus = null;
+  let marked = new Set();
 
   function snapshot(note, pace) {
-    const cells = board.map((row, r) => row.map((tile, c) => {
-      const id = key(r, c);
-      if (tile === "#") return { ch: "#", kind: "wall" };
-      if (bad.has(id)) return { ch: trial[id] || known[id] || "", kind: "bad", focus: focus === id };
-      if (trial[id]) return { ch: trial[id], kind: "trial", focus: focus === id };
-      if (known[id]) return { ch: known[id], kind: "known" };
-      return { ch: "", kind: "open", region: regionCells.has(id) };
-    }));
-    frames.push({ cells, note, pace, status: pace === "bad" ? "Contradiction" : pace === "settle" ? "Kept" : "Trying" });
+    const added = [];
+    for (const id of Object.keys(known)) {
+      if (baseKnown[id] !== known[id]) added.push(id + ":" + known[id]);
+    }
+    const trialEntries = [];
+    for (const id of Object.keys(trial)) {
+      if (!known[id]) trialEntries.push(id + ":" + (trial[id] || ""));
+    }
+    const focusIds = [];
+    if (focus) focusIds.push(focus);
+    for (const id of marked) if (id !== focus) focusIds.push(id);
+    const status = pace === "bad" ? "Contradiction" : pace === "good" || pace === "settle" ? "Kept" : "Trying";
+    frames.push({
+      note,
+      pace,
+      status,
+      added,
+      trial: trialEntries,
+      bad: [...bad],
+      focus: focusIds,
+      region: [...regionCells],
+    });
   }
 
   snapshot(example.name + ". Blue traces are already fixed. Open cells still have more than one possible shape.", "settle");
+
+  function regionOptions(region) {
+    const cellset = new Set(region);
+    const ports = {};
+    const required = {};
+    const blocked = {};
+    for (const id of region) {
+      required[id] = [];
+      blocked[id] = [];
+      const [row, col] = splitKey(id);
+      for (const dir of Object.keys(DIRS)) {
+        const [drow, dcol] = DIRS[dir];
+        const other = key(row + drow, col + dcol);
+        if (cellset.has(other)) continue;
+        if (paths[other] === undefined) {
+          blocked[id].push(dir);
+          continue;
+        }
+        const [orow, ocol] = splitKey(other);
+        const shape = possible[orow][ocol][0];
+        if (SHAPE_DIRS[shape].includes(OPP[dir])) {
+          required[id].push(dir);
+          ports[id + "," + dir] = paths[other];
+        } else blocked[id].push(dir);
+      }
+    }
+    const local = {};
+    for (const id of region) {
+      local[id] = canon(possible[splitKey(id)[0]][splitKey(id)[1]].filter((shape) => {
+        const dirs = new Set(SHAPE_DIRS[shape]);
+        return required[id].every((dir) => dirs.has(dir)) && blocked[id].every((dir) => !dirs.has(dir));
+      }));
+    }
+    for (const pair of sameTraceExits(ports, cellset, pathCount)) {
+      local[pair.a] = canon(local[pair.a].filter((shape) => !SHAPE_DIRS[shape].includes(pair.dab)));
+      local[pair.b] = canon(local[pair.b].filter((shape) => !SHAPE_DIRS[shape].includes(pair.dba)));
+    }
+    if (!propagate(local).ok) return [];
+    const found = [];
+    function search(state) {
+      const choice = chooseCell(state);
+      if (choice && committedLoop(state, ports, cellset, pathCount, pathCells)) return;
+      if (!choice) {
+        const verdict = evaluate(state, ports, cellset, pathCount, pathCells);
+        if (!verdict.bad) found.push(verdict);
+        return;
+      }
+      for (const shape of state[choice]) {
+        const next = clone(state);
+        next[choice] = [shape];
+        if (propagate(next).ok) search(next);
+      }
+    }
+    search(local);
+    return found;
+  }
+
+  const solution = chooseRepairs(regions.map(regionOptions), pathCount) || {};
 
   const keptEdges = [];
   regions.forEach((region, index) => {
@@ -596,6 +908,38 @@ function build(example) {
       "Damaged region " + (index + 1) + " of " + regions.length + ", " + region.length + " cells. Shapes have to meet the blue traces around them.",
       "settle",
     );
+    let separated = false;
+    for (const pair of sameTraceExits(ports, cellset, pathCount)) {
+      const nextA = canon(local[pair.a].filter((shape) => !SHAPE_DIRS[shape].includes(pair.dab)));
+      const nextB = canon(local[pair.b].filter((shape) => !SHAPE_DIRS[shape].includes(pair.dba)));
+      if (nextA.join("") === local[pair.a].join("") && nextB.join("") === local[pair.b].join("")) continue;
+      separated = true;
+      if (!nextA.length || !nextB.length) {
+        trial = singletons(local);
+        bad = new Set([nextA.length ? pair.b : pair.a]);
+        marked = new Set([pair.a, pair.b]);
+        snapshot(pairWhere(pair.a, pair.b) + " cannot point at each other, and no shape is left." + where([nextA.length ? pair.b : pair.a]), "bad");
+        return;
+      }
+      const fresh = [];
+      const at = (id) => {
+        const [row, col] = splitKey(id);
+        return "row " + (row + 1) + ", column " + (col + 1);
+      };
+      if (local[pair.a].length > 1 && nextA.length === 1) fresh.push(nextA[0] + " at " + at(pair.a));
+      if (local[pair.b].length > 1 && nextB.length === 1) fresh.push(nextB[0] + " at " + at(pair.b));
+      local[pair.a] = nextA;
+      local[pair.b] = nextB;
+      trial = singletons(local);
+      marked = new Set([pair.a, pair.b]);
+      focus = null;
+      let note = pairWhere(pair.a, pair.b) + " are exits of the same trace, so they cannot point at each other.";
+      if (fresh.length === 1) note += " Only " + fresh[0] + " remains.";
+      else if (fresh.length === 2) note += " Only " + fresh[0] + " remains, and only " + fresh[1] + " remains.";
+      snapshot(note, "normal");
+    }
+    marked = new Set();
+    const deducedCount = Object.keys(singletons(local)).length;
     const initial = propagate(local);
     if (!initial.ok) {
       trial = singletons(local);
@@ -604,12 +948,46 @@ function build(example) {
       return;
     }
     trial = singletons(local);
-    if (Object.keys(trial).length) {
-      snapshot("The surrounding traces already force " + Object.keys(trial).length + " cells in this region.", "normal");
+    if (Object.keys(trial).length > deducedCount) {
+      snapshot(separated
+        ? "Those shapes force the neighboring cells."
+        : "The surrounding traces already force " + Object.keys(trial).length + " cells in this region.", "normal");
+    }
+    let finished = false;
+    if (!chooseCell(local)) {
+      const verdict = evaluate(local, ports, cellset, pathCount, pathCells);
+      if (verdict.bad) {
+        bad = new Set(verdict.cells);
+        snapshot(verdict.why, "bad");
+        return;
+      }
+      const agreed = Object.keys(verdict.assignment).every((id) => verdict.assignment[id] === solution[id]);
+      if (!agreed) {
+        bad = new Set(Object.keys(verdict.assignment));
+        snapshot("This filling is determined, but it does not belong to the single loop.", "bad");
+        return;
+      }
+      for (const id of Object.keys(verdict.assignment)) known[id] = verdict.assignment[id];
+      trial = {};
+      keeps.push(verdict);
+      snapshot("The region is filled. No shapes need to be tried.", "settle");
+      finished = true;
+    } else {
+      for (const id of Object.keys(singletons(local))) known[id] = local[id][0];
+      trial = {};
     }
 
     function search(state) {
       const choice = chooseCell(state);
+      const early = choice ? committedLoop(state, ports, cellset, pathCount, pathCells) : null;
+      if (early) {
+        trial = singletons(state);
+        focus = null;
+        bad = new Set(early.cells);
+        snapshot(early.why, "bad");
+        bad = new Set();
+        return false;
+      }
       if (!choice) {
         const verdict = evaluate(state, ports, cellset, pathCount, pathCells);
         trial = singletons(state);
@@ -618,11 +996,16 @@ function build(example) {
           bad = new Set(verdict.cells);
           snapshot(verdict.why, "bad");
           bad = new Set();
-        } else {
-          keeps.push(verdict);
-          snapshot("This filling does not close early. It stays a candidate while the other shapes are tried.", "good");
+          return false;
         }
-        return;
+        const agreed = Object.keys(verdict.assignment).every((id) => verdict.assignment[id] === solution[id]);
+        if (!agreed) {
+          snapshot("This joining does not close early. It is set aside, because the traces still have to form one loop.", "normal");
+          return false;
+        }
+        keeps.push(verdict);
+        snapshot("This is the one repair, so the search stops.", "good");
+        return true;
       }
       for (const shape of state[choice]) {
         const next = clone(state);
@@ -646,20 +1029,22 @@ function build(example) {
         trial = after;
         focus = choice;
         if (grew) snapshot("Neighboring cells are forced by that choice.", "normal");
-        search(next);
+        if (search(next)) return true;
       }
+      return false;
     }
-    search(local);
+    if (!finished) search(local);
     trial = {};
     bad = new Set();
     focus = null;
+    marked = new Set();
     if (keeps.length !== 1) {
       snapshot("This region did not settle on one repair (" + keeps.length + " candidates).", "bad");
       return;
     }
     for (const id of Object.keys(keeps[0].assignment)) known[id] = keeps[0].assignment[id];
     keptEdges.push(...keeps[0].edges);
-    snapshot("The other attempts closed too early. This repair is the one that stays.", "settle");
+    if (!finished) snapshot("Those cells join the fixed traces.", "settle");
   });
 
   const lines = board.map((row, r) => row.map((tile, c) => {
@@ -678,7 +1063,7 @@ function build(example) {
   );
   frames[frames.length - 1].time = time;
   frames[frames.length - 1].status = loop ? "Solved" : "Failed";
-  return { frames, lines, time, loop };
+  return { frames, lines, time, loop, opening, base, rows: board.length, columns: board[0].length };
 }
 
 function oneLoop(lines) {
@@ -726,15 +1111,15 @@ const checks = {};
 for (const example of EXAMPLES) {
   built[example.id] = build(example);
   const lines = built[example.id].lines.map((row) => row.join(""));
-  const opening = built[example.id].frames[0].cells.map((row) => row.map((cell) => cell.ch || ".").join(""));
+  const pack = built[example.id];
   checks[example.id] = {
-    repaired: lines.join("\n") === example.repaired.join("\n"),
-    deduced: opening.join("\n") === example.deduced.join("\n"),
-    time: built[example.id].time,
-    timeOk: built[example.id].time === example.time,
-    loop: built[example.id].loop,
-    bad: built[example.id].frames.filter((frame) => frame.pace === "bad").length,
-    frames: built[example.id].frames.length,
+    repaired: example.repaired ? lines.join("\n") === example.repaired.join("\n") : true,
+    deduced: example.deduced ? pack.opening.join("\n") === example.deduced.join("\n") : true,
+    time: pack.time,
+    timeOk: pack.time === example.time,
+    loop: pack.loop,
+    bad: pack.frames.filter((frame) => frame.pace === "bad").length,
+    frames: pack.frames.length,
   };
 }
 window.__checks = checks;
@@ -746,32 +1131,108 @@ const countEl = document.getElementById("count");
 const scrub = document.getElementById("scrub");
 const playButton = document.getElementById("play");
 
-let exampleId = "first";
+let exampleId = built.puzzle ? "puzzle" : "first";
 let index = 0;
 let playing = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-let delay = 280;
+let delay = built.puzzle ? 90 : 280;
 let timer = 0;
+let gridId = null;
+const cellEls = {};
+let touched = [];
 
 function frames() {
   return built[exampleId].frames;
 }
 
-function draw() {
-  const frame = frames()[index];
-  boardEl.style.gridTemplateColumns = "repeat(" + frame.cells[0].length + ", 46px)";
+function metrics(columns) {
+  const width = typeof window.innerWidth === "number" ? window.innerWidth : 1200;
+  const available = Math.min(width - 40, 1560);
+  const gap = columns > 40 ? 1 : 2;
+  const fit = Math.floor((available - gap * (columns - 1)) / columns);
+  return { cell: Math.max(4, Math.min(23, fit)), gap };
+}
+
+function paint(el, ch, kind, spotlight, region) {
+  const sig = kind + "|" + ch + "|" + (spotlight ? 1 : 0) + "|" + (region ? 1 : 0);
+  if (el.dataset.sig === sig) return;
+  el.dataset.sig = sig;
+  el.className = "cell " + kind + (spotlight ? " focus" : "") + (region ? " region" : "");
+  if (el.dataset.ch === ch) return;
+  el.dataset.ch = ch;
+  if (ch && SHAPE_DIRS[ch]) {
+    el.innerHTML = SHAPE_DIRS[ch].map((dir) => '<i class="stub ' + dir + '"></i>').join("")
+      + '<span class="glyph">' + ch + "</span>";
+  } else if (ch === "#") {
+    el.innerHTML = '<span class="glyph">#</span>';
+  } else {
+    el.innerHTML = "";
+  }
+}
+
+function ensureGrid() {
+  if (gridId === exampleId) return;
+  gridId = exampleId;
+  const pack = built[exampleId];
+  const { cell, gap } = metrics(pack.columns);
+  boardEl.style.setProperty("--cell", cell + "px");
+  boardEl.style.gridTemplateColumns = "repeat(" + pack.columns + ", " + cell + "px)";
+  boardEl.style.gap = gap + "px";
+  boardEl.classList.toggle("dense", cell < 14);
   boardEl.replaceChildren();
-  for (const row of frame.cells) {
-    for (const cell of row) {
+  for (const id of Object.keys(cellEls)) delete cellEls[id];
+  touched = [];
+  const frag = document.createDocumentFragment();
+  for (let row = 0; row < pack.rows; row++) {
+    for (let col = 0; col < pack.columns; col++) {
       const el = document.createElement("div");
-      el.className = "cell " + cell.kind + (cell.focus ? " focus" : "") + (cell.region ? " region" : "");
-      if (cell.ch && SHAPE_DIRS[cell.ch]) {
-        el.innerHTML = SHAPE_DIRS[cell.ch].map((dir) => '<i class="stub ' + dir + '"></i>').join("")
-          + '<span class="glyph">' + cell.ch + "</span>";
-      } else if (cell.ch === "#") {
-        el.innerHTML = '<span class="glyph">#</span>';
-      }
-      boardEl.appendChild(el);
+      const base = pack.base[row][col];
+      el._ch = base.ch;
+      el._kind = base.kind;
+      paint(el, base.ch, base.kind, false, false);
+      cellEls[key(row, col)] = el;
+      frag.appendChild(el);
     }
+  }
+  boardEl.appendChild(frag);
+}
+
+function entries(list) {
+  const map = new Map();
+  for (const item of list) {
+    const split = item.lastIndexOf(":");
+    map.set(item.slice(0, split), item.slice(split + 1));
+  }
+  return map;
+}
+
+function draw() {
+  ensureGrid();
+  for (const el of touched) paint(el, el._ch, el._kind, false, false);
+  touched = [];
+  const frame = frames()[index];
+  const added = entries(frame.added);
+  const trial = entries(frame.trial);
+  const bad = new Set(frame.bad);
+  const focus = new Set(frame.focus);
+  const region = new Set(frame.region);
+  const ids = new Set([...added.keys(), ...trial.keys(), ...bad, ...focus, ...region]);
+  for (const id of ids) {
+    const el = cellEls[id];
+    if (!el) continue;
+    let ch = el._ch;
+    let kind = el._kind;
+    if (bad.has(id)) {
+      kind = "bad";
+      ch = trial.get(id) || added.get(id) || el._ch;
+    } else if (added.has(id)) {
+      kind = "known";
+      ch = added.get(id);
+    } else if (trial.has(id)) {
+      kind = "trial";
+      ch = trial.get(id);
+    }
+    paint(el, ch, kind, focus.has(id), region.has(id) && kind === "open");
+    touched.push(el);
   }
   noteEl.textContent = frame.note;
   countEl.textContent = "Frame " + (index + 1) + " of " + frames().length + " · " + frame.status;
@@ -804,13 +1265,18 @@ function show(next) {
   schedule();
 }
 
-document.getElementById("ex-first").addEventListener("click", () => selectExample("first"));
-document.getElementById("ex-larger").addEventListener("click", () => selectExample("larger"));
+for (const button of document.querySelectorAll("[data-example]")) {
+  button.addEventListener("click", () => selectExample(button.dataset.example));
+  button.setAttribute("aria-pressed", String(button.dataset.example === exampleId));
+}
 
 function selectExample(id) {
+  if (!built[id]) return;
   exampleId = id;
-  document.getElementById("ex-first").setAttribute("aria-pressed", String(id === "first"));
-  document.getElementById("ex-larger").setAttribute("aria-pressed", String(id === "larger"));
+  for (const button of document.querySelectorAll("[data-example]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.example === id));
+  }
+  gridId = null;
   show(0);
 }
 
@@ -865,6 +1331,12 @@ document.addEventListener("keydown", (event) => {
     document.getElementById("back").click();
   }
 });
+
+if (exampleId === "puzzle") {
+  for (const button of document.querySelectorAll("[data-speed]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.speed === "90"));
+  }
+}
 
 draw();
 schedule();
